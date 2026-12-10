@@ -19,7 +19,7 @@ version_entry = {
 }
 app = {
     "name": "RunWatch",
-    "bundleIdentifier": "io.github.garypiell.runwatch",
+    "bundleIdentifier": "io.github.ardapkr.runwatch",
     "developerName": owner,
     "subtitle": "Half-marathon coach",
     "localizedDescription": description,
@@ -43,7 +43,7 @@ app = {
 }
 print(json.dumps({
     "name": "RunWatch",
-    "identifier": "io.github.garypiell.runwatch.source",
+    "identifier": "io.github.ardapkr.runwatch.source",
     "sourceURL": f"{base}/apps.json",
     "apps": [app],
     "news": [],
