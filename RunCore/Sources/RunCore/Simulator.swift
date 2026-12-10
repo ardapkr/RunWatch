@@ -40,7 +40,11 @@ public enum RunSimulator {
         var paused = false
         let easy = profile.paceRange(.E)
 
-        while !engine.isFinished {
+        // Like a real runner, keep jogging a few seconds past the end so GPS-derived distance catches up.
+        var tail = 5
+        let jogOut = Step(kind: .recovery, goal: .open, paceRef: nil, pace: nil, hr: nil, paceAlerts: false,
+                          rep: nil, label: "JOG", name: "Jog")
+        while !engine.isFinished || tail > 0 {
             t = t.addingTimeInterval(1)
             if let p = options.pauseAt, !paused, active >= p, active < p + 1 {
                 paused = true
@@ -49,8 +53,8 @@ public enum RunSimulator {
                 out.append(LogEvent(.resume, at: t))
             }
             active += 1
-            guard let step = engine.current else { break }
-            if case .open = step.goal {
+            let step = engine.current ?? jogOut
+            if engine.isFinished { tail -= 1 } else if case .open = step.goal {
                 openLeft -= 1
                 if openLeft <= 0 {
                     _ = engine.skip(active: active, distance: distance)

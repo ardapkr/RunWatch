@@ -81,7 +81,8 @@ final class ProcessorTests: XCTestCase {
         let run = playSession(events, steps: steps, mode: .outdoor)
         let end = events.last!.t
         XCTAssertGreaterThan(end.timeIntervalSince(start), 660)
-        XCTAssertEqual(run.processor.metrics.active(at: end), 601, accuracy: 2)
+        // 600 s workout + 5 s jog-out + 1 s to the end event; the 60 s pause doesn't count.
+        XCTAssertEqual(run.processor.metrics.active(at: end), 606, accuracy: 2)
         XCTAssertEqual(run.processor.metrics.distance, 600 / ((profile.paceRange(.E).lowerBound + profile.paceRange(.E).upperBound) / 2) * 1000, accuracy: 25)
     }
 
