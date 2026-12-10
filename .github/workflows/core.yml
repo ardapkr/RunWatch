@@ -1,0 +1,15 @@
+name: core
+# Pure-Swift logic (RunCore) on Linux: fast and cheap. Runs on every push that touches it.
+on:
+  push:
+    paths: ['RunCore/**', '.github/workflows/core.yml']
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: swift test --package-path RunCore
