@@ -30,7 +30,8 @@ struct HistoryView: View {
     }
 
     var efficiency: [Point] {
-        app.runs.compactMap { r in r.summary?.z2MetersPerBeat.map { Point(date: r.start, value: $0) } }
+        app.runs.filter { !Coach.isQuality($0.workoutText) }
+            .compactMap { r in r.summary?.z2MetersPerBeat.map { Point(date: r.start, value: $0) } }
             .sorted { $0.date < $1.date }
     }
 

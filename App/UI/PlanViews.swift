@@ -15,30 +15,34 @@ struct PlanList: View {
     @State var message: String?
 
     var body: some View {
-        List {
-            if app.planStart == nil {
-                Section {
-                    DatePicker("First week starts", selection: $pickStart, displayedComponents: .date)
-                    Button("Start the plan") { app.planStart = pickStart }
-                } header: {
-                    Text(app.plan.name)
-                } footer: {
-                    Text("Weeks run Monday to Sunday. Race day is the Sunday of week \(app.plan.weeks.count). Paces and zones come from your fitness numbers, so week 1 starts with a 5K time trial and week 2 with a threshold test.")
-                }
-            } else {
-                let sessions = app.sessions
-                ForEach(Array(app.plan.weeks.enumerated()), id: \.offset) { w, week in
-                    Section("Week \(w + 1) · \(week.focus)") {
-                        ForEach(sessions.filter { $0.week == w + 1 }) { s in
-                            NavigationLink {
-                                WorkoutDetail(name: s.title, text: s.workout, planDayID: s.id)
-                            } label: {
-                                SessionRow(session: s, done: app.completed.contains(s.id))
+        ScrollViewReader { proxy in
+            List {
+                if app.planStart == nil {
+                    Section {
+                        DatePicker("First week starts", selection: $pickStart, displayedComponents: .date)
+                        Button("Start the plan") { app.planStart = pickStart }
+                    } header: {
+                        Text(app.plan.name)
+                    } footer: {
+                        Text("Weeks run Monday to Sunday. Race day is the Sunday of week \(app.plan.weeks.count). Paces and zones come from your fitness numbers, so week 1 starts with a 5K time trial and week 2 with a threshold test.")
+                    }
+                } else {
+                    let sessions = app.sessions
+                    ForEach(Array(app.plan.weeks.enumerated()), id: \.offset) { w, week in
+                        Section("Week \(w + 1) · \(week.focus)") {
+                            ForEach(sessions.filter { $0.week == w + 1 }) { s in
+                                NavigationLink {
+                                    WorkoutDetail(name: s.title, text: s.workout, planDayID: s.id)
+                                } label: {
+                                    SessionRow(session: s, done: app.completed.contains(s.id))
+                                }
                             }
                         }
+                        .id(w + 1)
                     }
                 }
             }
+            .onAppear { if let week = app.todaySession()?.week ?? app.nextSession()?.week { proxy.scrollTo(week, anchor: .top) } }
         }
         .navigationTitle("Plan")
         .toolbar {

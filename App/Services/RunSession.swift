@@ -75,7 +75,7 @@ final class RunSession {
     func resume(_ m: RunMeta, alerts: AlertConfig) {
         guard phase == .idle, let steps = try? WorkoutParser.parse(m.workoutText, profile: m.profile) else { return }
         var p = RunProcessor(steps: steps, mode: m.mode, profile: m.profile, config: alerts, liveTimed: false)
-        for e in store.events(m.id) { _ = p.handle(e) }
+        for e in store.events(m.id) where e.k != .step && e.k != .alert { _ = p.handle(e) }
         processor = p
         writer = try? RunLogWriter(url: store.logURL(m.id))
         formatter = MessageFormatter(symbols: alerts.symbols)
