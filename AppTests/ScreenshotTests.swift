@@ -99,7 +99,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    private var intervals: RunMeta? { Fixture.model.runs.first { $0.workoutName.hasPrefix("Intervals 6") } }
+    @MainActor private var intervals: RunMeta? { Fixture.model.runs.first { $0.workoutName.hasPrefix("Intervals 6") } }
 
     @MainActor func test01Today() throws { try snap("01-today", TodayView()) }
 

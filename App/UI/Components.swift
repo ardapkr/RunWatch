@@ -95,7 +95,7 @@ struct WorkoutStepsSection: View {
             }
         case .failure(let error):
             Section {
-                Label("\(error)", systemImage: "exclamationmark.triangle.fill")
+                Label(String(describing: error), systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             }
         }
