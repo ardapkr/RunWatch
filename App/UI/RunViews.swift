@@ -20,7 +20,8 @@ struct PreRunView: View {
 
                 Section("Checklist") {
                     CheckRow(ok: app.band.isStreaming, title: "Heart rate",
-                             detail: app.band.isStreaming ? "\(app.band.bpm ?? 0) bpm from \(app.band.deviceName ?? "band")" : "\(app.band.status). Turn on HR broadcast on the band.",
+                             detail: app.band.isStreaming ? "\(app.band.bpm ?? 0) bpm from \(app.band.deviceName ?? "band")"
+                                : (app.band.isPaired ? "\(app.band.status). Turn on HR broadcast on the band." : "No band paired: Settings › Heart-rate band"),
                              warning: !app.band.isStreaming)
                     CheckRow(ok: app.notifier.authorized, title: "Band alerts",
                              detail: app.notifier.denied ? "Notifications are off: iPhone Settings › RunWatch › Notifications" : (app.notifier.authorized ? "Silent notifications, mirrored to the band" : "Allow notifications when asked"),

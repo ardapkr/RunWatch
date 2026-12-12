@@ -16,14 +16,21 @@ struct SettingsView: View {
                     LabeledContent("Status", value: app.band.status)
                     if let name = app.band.deviceName { LabeledContent("Device", value: name) }
                     LabeledContent("Heart rate", value: app.band.isStreaming ? "\(app.band.bpm ?? 0) bpm" : "--")
-                    Button(app.band.isPaired ? "Reconnect" : "Connect band") { app.band.activate() }
+                    Button(app.band.isPaired ? "Reconnect" : "Search for devices") { app.band.activate() }
+                    if !app.band.isPaired {
+                        ForEach(app.band.found.sorted { ($0.rssi ?? 0) > ($1.rssi ?? 0) }) { d in
+                            Button { app.band.pair(d.id) } label: {
+                                LabeledContent(d.name, value: d.rssi.map { $0 > -60 ? "very close" : ($0 > -80 ? "nearby" : "far") } ?? "on this iPhone")
+                            }
+                        }
+                    }
                     if app.band.isPaired {
                         Button("Forget band", role: .destructive) { app.band.forget() }
                     }
                 } header: {
                     Text("Heart-rate band")
                 } footer: {
-                    Text("Turn on heart-rate broadcast on the band first (Huawei bands keep it in the band's settings or in Huawei Health under your device). RunWatch then finds it and reconnects by itself.")
+                    Text("Turn on heart-rate broadcast on the band, tap Search, then tap your band in the list. Other people's watches can show up too: pick the one with your band's name, held close to the phone. After that RunWatch reconnects to it by itself.")
                 }
 
                 Section {

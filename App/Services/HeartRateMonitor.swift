@@ -7,6 +7,13 @@ import RunCore
 ///
 /// Reconnecting is cheap: iOS keeps a pending `connect` forever and completes it (also in the background)
 /// when the band comes back in range, so on every disconnect we simply call `connect` again.
+struct FoundDevice: Identifiable, Equatable {
+    let id: UUID
+    var name: String
+    /// nil = already connected to the iPhone (so not advertising), which is usually your own band.
+    var rssi: Int?
+}
+
 @Observable
 final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     static let hrService = CBUUID(string: "180D")
@@ -18,11 +25,14 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     var bpm: Int?
     var lastPacket: Date?
     var bluetoothOn = false
+    /// Heart-rate devices seen while unpaired. Other people's sensors show up too, so the user picks.
+    var found: [FoundDevice] = []
     var packetsLastMinute: Int { packetTimes.filter { $0 > Date().addingTimeInterval(-60) }.count }
 
     @ObservationIgnored var onPacket: (([UInt8], Date) -> Void)?
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
+    @ObservationIgnored private var candidates: [UUID: CBPeripheral] = [:]
     private var packetTimes: [Date] = []
 
     var savedID: UUID? {
@@ -51,23 +61,41 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
         savedID = nil
         deviceName = nil
         bpm = nil
-        status = "Forgotten. Searching…"
+        lastPacket = nil
+        found = []
+        candidates = [:]
         connectBestEffort()
+    }
+
+    /// Connects to a device the user picked from `found`; it becomes the saved band once its HR data arrives.
+    func pair(_ id: UUID) {
+        guard let p = candidates[id] else { return }
+        central?.stopScan()
+        if let old = peripheral, old != p { central?.cancelPeripheralConnection(old) }
+        connect(p, note: "Connecting to \(p.name ?? "device")…")
+    }
+
+    private func remember(_ p: CBPeripheral, rssi: Int?) {
+        candidates[p.identifier] = p
+        let d = FoundDevice(id: p.identifier, name: p.name ?? "Unnamed sensor", rssi: rssi)
+        if let i = found.firstIndex(where: { $0.id == d.id }) { found[i] = d } else { found.append(d) }
     }
 
     private func connectBestEffort() {
         guard let c = central, c.state == .poweredOn else { return }
         if let p = peripheral, p.state == .connected || p.state == .connecting { return }
-        if let id = savedID, let p = c.retrievePeripherals(withIdentifiers: [id]).first {
-            connect(p, note: "Waiting for \(p.name ?? "band")…")
-            return
+        if let id = savedID {
+            if let p = c.retrievePeripherals(withIdentifiers: [id]).first {
+                connect(p, note: "Waiting for \(p.name ?? "band")…")
+                return
+            }
+            status = "Searching for your band…"
+        } else {
+            // Never auto-connect: any HR device in range (a stranger's watch) would do. List them instead.
+            // The band is often already connected to iOS for Huawei Health, and connected devices stop advertising.
+            for p in c.retrieveConnectedPeripherals(withServices: [Self.hrService]) { remember(p, rssi: nil) }
+            status = "Pick your band from the list"
         }
-        // The band is often already connected to iOS for Huawei Health, and connected devices stop advertising.
-        if let p = c.retrieveConnectedPeripherals(withServices: [Self.hrService]).first {
-            connect(p, note: "Connecting to \(p.name ?? "band")…")
-            return
-        }
-        status = "Searching for a heart-rate broadcast…"
         c.scanForPeripherals(withServices: [Self.hrService], options: nil)
     }
 
@@ -101,7 +129,11 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     }
 
     func centralManager(_ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
-        if let id = savedID, p.identifier != id { return }
+        guard let id = savedID else {
+            remember(p, rssi: rssi.intValue)
+            return
+        }
+        guard p.identifier == id else { return }
         c.stopScan()
         connect(p, note: "Connecting to \(p.name ?? "band")…")
     }
@@ -141,6 +173,9 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
         guard let ch = service.characteristics?.first(where: { $0.uuid == Self.hrMeasurement }) else { return }
         p.setNotifyValue(true, for: ch)
         savedID = p.identifier
+        central?.stopScan()
+        found = []
+        candidates = [:]
         deviceName = p.name
         status = "Connected to \(p.name ?? "band")"
     }
