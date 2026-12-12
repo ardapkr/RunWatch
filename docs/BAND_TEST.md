@@ -1,51 +1,73 @@
-# First day with the band: test checklist
+# Band test checklist
 
-Do these in order; each one depends on the previous. If a step fails, note its number. Send a screenshot of **Settings › Lab** (scroll to Diagnostics and the log). That's usually enough to find the cause.
+## Why there are two modes
 
-## At home (15 minutes)
+The Huawei Band 10 holds one connection at a time. It's either linked to **Huawei Health** (it shows notifications, and its music buttons control Spotify) or it **broadcasts heart rate** (HR Data Broadcasts). Huawei's support page says so: bands that only support a single connection disconnect from Huawei Health during a broadcast. So RunWatch can't get live heart rate *and* buzz the band in the same run. You pick one on the pre-run screen:
 
-1. **Install** RunWatch (see README) and open it once.
-2. **Pair the band with Huawei Health** as usual. In Huawei Health › your band › Notifications, turn notifications on and make sure RunWatch is allowed. If RunWatch isn't listed yet, do step 3 first and come back.
-3. **Notifications:** Today › Quick start › Easy run opens the checklist and asks for notification, location and motion permission. Allow all three, then Cancel.
-4. **Buzz test:** Settings › Lab › *Buzz now*.
+| | **Band buzzes** (default) | **Live heart rate** |
+|---|---|---|
+| Band | Linked to Huawei Health, running its own workout | Broadcasting heart rate to RunWatch |
+| RunWatch alerts (step changes, pace, gels) | Band vibrates and shows the text | Phone vibrates (no sound) |
+| Heart-rate alert | The band's own "High heart rate" limit | RunWatch's per-step ceiling, on the phone |
+| Heart rate on the phone | After the run, from Apple Health | Live |
+| Band music buttons | Work | Don't work (use headphones or the lock screen) |
+
+RunWatch now stays off Bluetooth unless a Live heart rate run (or Settings › Live heart rate) needs it. It also lets go of the band when the run ends, so the band can go back to Huawei Health.
+
+If a step fails, note its number and send a screenshot of **Settings › Lab** (Diagnostics).
+
+## Set up once (10 minutes)
+
+1. **Install** the latest build (Sideloadly, same as before).
+2. **Stop broadcasting:** on the band, leave HR Data Broadcasts. Open Huawei Health and wait until the band shows as connected.
+3. **Huawei Health › Devices › your band › Notifications:** turn Notifications on. RunWatch has no switch of its own there; it counts under **Other** apps, so turn that on.
+4. **iPhone Settings › Notifications:**
+   - Set Show Previews to **Always**.
+   - Under RunWatch, allow notifications, turn Lock Screen, Notification Center and Banners on, and set Show Previews to **Always**.
+5. **Keep these on/off:**
+   - Focus and Do Not Disturb off.
+   - Background App Refresh on for Huawei Health.
+   - In iPhone Settings › Bluetooth › ⓘ next to the band, turn on **Share System Notifications** if you see it.
+6. **Buzz test** (band not broadcasting): RunWatch › Settings › Lab › *Buzz now*, then *Buzz in 10 s* and lock the phone.
    - [ ] the band vibrates and shows `> TEST`
-5. **Locked-phone buzz:** *Buzz in 10 s*, then lock the phone right away.
-   - [ ] the band vibrates while the phone is locked
-6. **Symbols:** *Buzz with symbols*.
-   - [ ] the band shows ▶ ▲ ■ properly. If they show as boxes or `?`, leave "Use symbols" off. It's off by default.
-7. **Heart-rate broadcast:** on the band, turn on heart-rate broadcast (on Huawei bands it's usually called *HR data broadcast* and sits in the band's settings or workout settings). In RunWatch go to Settings › *Connect band*.
-   - [ ] Status says "Connected to …" and Heart rate shows your bpm
-   - [ ] Lab › Diagnostics › *HR packets last minute* is around 60
-   - If it never connects: check whether the band only broadcasts while a workout is running on the band, or only for a few minutes. Note what you see.
-8. **Reconnect:** turn Bluetooth off and on in Control Center.
-   - [ ] heart rate comes back by itself within a few seconds
-9. **Music + alerts together:** start Spotify. Then go to Lab › Simulate, pick any interval workout, Outdoor, 10×, and tap *Play simulated run*. Lock the phone.
+   - If it doesn't: try *Test A*, *Test B* and *Test C* (each in 10 s, phone locked) and note which ones buzz. Test C makes a sound.
+7. **The band's own HR alert:** Huawei Health › Me › Settings › Workout settings › Exercise heart rate settings. Turn on **High heart rate** and set the limit to your Zone 2 top. The RunWatch pre-run checklist shows the number, for example 152. It's one limit for every workout, so raise it (or turn it off) on interval days.
+8. **Apple Health:** in Huawei Health, find the Health app sharing setting (Me › Settings › Data sharing, or similar) and allow it to write heart rate and workouts.
+
+Optional: the Developer › Bluetooth logging switch you turned on isn't needed. You can turn it off.
+
+## First run: Band buzzes
+
+9. Spotify on. In RunWatch, pick Easy run and keep **Band buzzes**. Tap Start. Then on the band, start Workout › Outdoor run. Lock the phone.
+   - [ ] the band shows your heart rate and buzzes with RunWatch's step changes (`> E 10:00`, …)
+   - [ ] the band's music buttons still control Spotify
    - [ ] Spotify never pauses and never gets quieter
-   - [ ] the band buzzes at each step change and once for `HR … > …` around minute 4 (24 s at 10×)
-   - [ ] the band's music buttons still pause/skip Spotify
-10. **Siri:** during the simulated run, say "Hey Siri, skip step in RunWatch".
-    - [ ] the step skips and the band confirms. Siri may lower the music for a moment; that's iOS, not RunWatch.
+   - [ ] if your HR goes over the limit from step 7, the band warns you
+10. End the workout on the band, end the run in RunWatch, then open Huawei Health so the band syncs. Back in RunWatch, open the run and tap **Add heart rate from Apple Health**. (RunWatch also tries this by itself when you open the summary.)
+    - [ ] iOS asks whether RunWatch may read heart rate. Allow it.
+    - [ ] Heart-rate zones appear, and laps show heart rate
+    - If it says Apple Health "isn't available to this install", your free Apple ID didn't get HealthKit. Tell me; everything else still works.
+    - If it says "no heart rate yet", wait a minute after opening Huawei Health and tap again.
 
-## First real run (20 minutes, easy)
+## Live heart rate (optional)
 
-11. Pick **Easy run** or the plan's session. On the checklist, wait for GPS "Locked" and HR, then tap Start. Lock the phone and put it away. Spotify on.
-    - [ ] band buzzes at step changes
-    - [ ] if you push HR over the Zone 2 ceiling for ~15 s, the band shows `HR … > …`
-    - [ ] music never interrupted
-12. End the run and look at the summary.
-    - [ ] heart rate has no long gaps (the zone bars add up to roughly the run time)
-    - [ ] distance looks right
-    - [ ] *Create TCX file* → *Share* works (or *Upload to Strava* if you set it up)
+11. On the band, open HR Data Broadcasts. In RunWatch's pre-run screen pick **Live heart rate**. The checklist shows your bpm. Tap Start, and lock the phone.
+    - [ ] the phone vibrates (twice) at each step change. Keep it against your body.
+    - [ ] after the run, the summary has heart rate with no long gaps
+    - [ ] Spotify keeps playing (the vibration has no sound)
+12. End the run, then leave HR Data Broadcasts on the band.
+    - [ ] Huawei Health reconnects to the band
 
 ## Later
 
-13. **Treadmill:** pick the treadmill mode, run 20+ minutes with the phone locked, then type the treadmill's distance into the summary.
-    - [ ] the app kept running the whole time (step changes buzzed on time)
-14. **Crash recovery:** during a short test run, swipe RunWatch away in the app switcher, then open it again.
+13. **Treadmill:** use Treadmill mode and run 20+ minutes with the phone locked. Then type the treadmill's distance into the summary.
+    - [ ] step changes buzzed on time the whole run
+14. **Crash recovery:** during a short test run, swipe RunWatch away in the app switcher and open it again.
     - [ ] it offers *Resume*, and resuming continues the same run
 
-## Things only the real band can tell us
+## Still unknown until tested
 
-- Whether Huawei Health forwards RunWatch's notifications at all, and how much text the band shows (we keep titles under ~16 characters).
-- Whether HR broadcast runs in the background with the band's normal Huawei Health connection active at the same time.
-- How fast the band vibrates after a notification is sent (normally 1–2 s).
+- Whether the band shows RunWatch's silent notifications once "Other" apps is on, and how much text fits.
+- Whether Huawei Health writes heart rate to Apple Health every few seconds or only a workout average. Only every-few-seconds samples give useful zones.
+- Whether Sideloadly enables HealthKit with a free Apple ID. If installing `RunWatch.ipa` fails, `RunWatch-basic.ipa` from the same release has no HealthKit and installs like before.
+- Whether the phone vibrates for alerts while it's locked in Live heart rate mode (iOS may skip vibrations from apps in the background).

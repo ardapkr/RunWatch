@@ -1,9 +1,10 @@
 # RunWatch
 
-A running coach for iPhone that uses a Huawei Band (or any Bluetooth heart-rate strap) as its heart-rate sensor and vibration alerts. It's built for an 18-week half-marathon plan, and it's built and installed without a Mac and without paying for anything.
+A running coach for iPhone that buzzes your Huawei Band with coaching alerts and reads heart rate from it (live, or from Apple Health after the run). It's built for an 18-week half-marathon plan, and it's built and installed without a Mac and without paying for anything.
 
 - **Structured workouts** written as one line of text: `15min wu E, 6x(800m I / 400m jog), 10min cd E`. Paces come from your VDOT and heart-rate zones from your threshold HR, so the whole plan adjusts when you get fitter.
 - **The band buzzes** on every step change, when your HR goes over the step's ceiling (for example Zone 2 > 152), when an interval is too fast or too slow, and for gel and drink reminders.
+- **Two heart-rate modes**, because the Band 10 can't show notifications while it broadcasts heart rate. *Band buzzes* (default): the band stays linked to Huawei Health, shows RunWatch's alerts and runs its own workout; RunWatch adds that heart rate from Apple Health afterwards. *Live heart rate*: the band broadcasts to RunWatch and the phone vibrates for alerts. Any Bluetooth chest strap works in live mode too. See [docs/BAND_TEST.md](docs/BAND_TEST.md).
 - **Spotify keeps playing.** RunWatch never makes a sound and never touches the audio session (details below).
 - **Locked phone works.** Time-based alerts are handed to iOS in advance, so they arrive even if iOS suspends the app. Bluetooth and GPS keep it running.
 - **Treadmill mode**: GPS off, distance from the step counter. It learns your stride from the treadmill's distance readout.
@@ -14,9 +15,9 @@ A running coach for iPhone that uses a Huawei Band (or any Bluetooth heart-rate 
 
 | What could interrupt music | What RunWatch does |
 |---|---|
-| Voice prompts or sounds | None. Alerts are notifications with no sound. The band vibrates and shows short text such as `> I 2/6 800m` or `HR 158 > 152`. |
+| Voice prompts or sounds | None. Alerts are notifications with no sound. The band vibrates and shows short text such as `> I 2/6 800m` or `HR 158 > 152`. In Live heart rate mode the phone vibrates instead, with no sound. |
 | The app claiming the audio session | RunWatch never creates an audio session and has no `audio` background mode. Spotify stays the "Now Playing" app. |
-| The band's music controls | They keep controlling Spotify, because RunWatch never takes over Now Playing. |
+| The band's music controls | They keep controlling Spotify, because RunWatch never takes over Now Playing. (Not while the band broadcasts heart rate: then it's cut off from Huawei Health.) |
 | Pausing or skipping without the phone | Say "Hey Siri, skip step in RunWatch" or "Pause RunWatch", or put either on the Action Button or Back Tap. Siri may lower the music for a moment while it listens. |
 
 ## Install (no Mac, free Apple ID)
@@ -30,15 +31,17 @@ You need to sign it with your own free Apple ID. Pick one way:
   New builds then show up as updates.
 - **Sideloadly or AltServer on Windows:** download `RunWatch.ipa` from the nightly release and sideload it with your Apple ID.
 
+`RunWatch.ipa` asks for Apple Health access (to read the band's heart rate after a run). If your sideloading tool refuses it, use `RunWatch-basic.ipa` from the same release: everything else works the same.
+
 Free Apple ID apps expire after 7 days. Refresh before then: SideStore can do it on the phone, Sideloadly and AltServer need the PC. Your runs and settings survive refreshes and updates. Don't delete the app, because that deletes its data.
 
 On the iPhone, turn on **Settings › Privacy & Security › Developer Mode** (iOS asks for this after the first sideload).
 
 ## First-time setup
 
-1. **Notifications:** open RunWatch, start any workout and allow notifications. In the **Huawei Health** app, open your band › Notifications, and make sure notifications are on and RunWatch is allowed.
-2. **Heart rate:** turn on heart-rate broadcast on the band. Then go to Settings › Connect band. RunWatch remembers the band and reconnects by itself.
-3. **Test:** open Settings › Lab and tap *Buzz now*, then *Buzz in 10 s* and lock the phone. Both should vibrate the band.
+1. **Notifications:** open RunWatch and allow notifications. In **Huawei Health** › your band › Notifications, turn notifications on, and turn on **Other** apps (RunWatch counts as one). Set iPhone Settings › Notifications › Show Previews to Always.
+2. **Test:** with the band *not* broadcasting, open Settings › Lab and tap *Buzz now*, then *Buzz in 10 s* and lock the phone. Both should vibrate the band.
+3. **Heart rate:** in Huawei Health set the band's High heart rate limit (Workout settings) and let it share heart rate with Apple Health. For live heart rate instead, open HR Data Broadcasts on the band and pick it in Settings › Live heart rate.
 4. **Plan:** go to the Plan tab and pick the Monday of week 1. Week 1 starts with a 5K time trial and week 2 with a 30-minute threshold test. Afterwards, open each run in History and tap *Use as…*, which sets your paces and zones.
 
 [docs/BAND_TEST.md](docs/BAND_TEST.md) is the full first-day checklist.
