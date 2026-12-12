@@ -53,6 +53,8 @@ final class AppModel {
     /// Called once at app launch (not in tests).
     func launch() {
         notifier.activate()
+        // Band alerts are the core feature: ask on first launch, not only from the pre-run screen (no-op once answered).
+        notifier.requestAuthorization()
         // Only touch Bluetooth at launch if a band was paired before, so the first prompt appears in context.
         if band.isPaired { band.activate() }
         reloadRuns()
