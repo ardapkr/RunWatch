@@ -138,6 +138,9 @@ public struct RunMeta: Codable, Equatable, Identifiable {
     public var summary: RunSummary?
     public var stravaActivityID: Int?
     public var replayOf: String?
+    /// true: heart rate streamed live from the band (broadcast mode). false: the band stayed linked to
+    /// Huawei Health to show alerts, and heart rate comes from Apple Health after the run. nil: older runs (live).
+    public var liveHeartRate: Bool?
 
     public init(id: String, start: Date, mode: RunMode, workoutName: String, workoutText: String,
                 planDayID: String? = nil, profile: Profile) {
