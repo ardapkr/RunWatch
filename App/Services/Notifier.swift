@@ -27,22 +27,25 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func requestAuthorization() {
-        center.requestAuthorization(options: [.alert]) { _, _ in self.refresh() }
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in self.refresh() }
     }
 
-    private func content(_ m: BandMessage) -> UNMutableNotificationContent {
+    /// Bundled 0.5 s of silence: a notification "with sound" that makes no sound (some bands skip silent ones).
+    static let silentSound = UNNotificationSound(named: UNNotificationSoundName("silence.wav"))
+
+    private func content(_ m: BandMessage, sound: UNNotificationSound? = nil) -> UNMutableNotificationContent {
         let c = UNMutableNotificationContent()
         c.title = m.title
         c.body = m.body
-        c.sound = nil
+        c.sound = sound
         c.threadIdentifier = "run"
         return c
     }
 
-    func send(_ m: BandMessage, after delay: TimeInterval = 0) {
+    func send(_ m: BandMessage, after delay: TimeInterval = 0, sound: UNNotificationSound? = nil) {
         let id = "rw-\(UUID().uuidString)"
         let trigger = delay > 0 ? UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false) : nil
-        center.add(UNNotificationRequest(identifier: id, content: content(m), trigger: trigger))
+        center.add(UNNotificationRequest(identifier: id, content: content(m, sound: sound), trigger: trigger))
         // Keep Notification Center tidy; the band has already buzzed by then.
         DispatchQueue.main.asyncAfter(deadline: .now() + delay + 120) { [center] in
             center.removeDeliveredNotifications(withIdentifiers: [id])

@@ -1,3 +1,4 @@
+import UserNotifications
 import AppIntents
 import RunCore
 import SwiftUI
@@ -189,8 +190,20 @@ struct LabView: View {
                     app.notifier.send(BandMessage(title: "> TEST", body: "Locked-phone test"), after: 10)
                 }
                 Button("Buzz with symbols") { app.notifier.send(BandMessage(title: "▶ I 2/6 800m", body: "▲ HR ■ DONE")) }
+                // Band test: does the band skip notifications that have no sound?
+                Button("Test A in 10 s: no sound") {
+                    app.notifier.send(BandMessage(title: "> TEST A", body: "No sound"), after: 10)
+                }
+                Button("Test B in 10 s: silent sound file") {
+                    app.notifier.send(BandMessage(title: "> TEST B", body: "Silent sound"), after: 10, sound: Notifier.silentSound)
+                }
+                Button("Test C in 10 s: normal sound") {
+                    app.notifier.send(BandMessage(title: "> TEST C", body: "Normal sound"), after: 10, sound: .default)
+                }
             } header: {
                 Text("Band")
+            } footer: {
+                Text("Tap one test, lock the phone, and note whether the band vibrates. Test C makes a sound on the phone.")
             }
 
             Section("Diagnostics") {
