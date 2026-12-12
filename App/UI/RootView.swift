@@ -116,7 +116,7 @@ struct TodayView: View {
                     LabeledContent("VDOT", value: Fmt.decimal(app.profile.vdot, places: 1))
                     LabeledContent("Predicted half marathon", value: app.predictedHalf)
                     LabeledContent("Zone 2 ceiling", value: "\(app.profile.zoneTops[1]) bpm")
-                    LabeledContent("Band", value: app.band.isStreaming ? "\(app.band.bpm ?? 0) bpm" : (app.band.isPaired ? "Paired, not streaming" : "Not paired yet"))
+                    LabeledContent("Band", value: app.band.isStreaming ? "\(app.band.bpm ?? 0) bpm live" : (app.liveHeartRate ? "Live heart rate runs" : "Buzzes via Huawei Health"))
                 }
             }
             .navigationTitle("Today")
