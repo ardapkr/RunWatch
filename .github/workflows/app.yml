@@ -4,7 +4,7 @@ name: app
 on:
   push:
     branches: [main]
-    paths: ['App/**', 'AppTests/**', 'RunCore/**', 'project.yml', 'scripts/**', '.github/workflows/app.yml']
+    paths: ['App/**', 'AppTests/**', 'RunCore/**', 'project.yml', 'RunWatch.entitlements', 'scripts/**', '.github/workflows/app.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,15 +29,20 @@ jobs:
             MARKETING_VERSION=0.1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package IPA
+        # RunWatch-basic.ipa: no entitlements, in case a sideloading tool refuses HealthKit.
+        # RunWatch.ipa: ad-hoc signed with the HealthKit entitlement so the sideloading tool enables it on re-signing.
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/RunWatch.app Payload/
+          zip -qry RunWatch-basic.ipa Payload
+          codesign --force --sign - --timestamp=none --entitlements RunWatch.entitlements Payload/RunWatch.app
+          codesign -d --entitlements - Payload/RunWatch.app
           zip -qry RunWatch.ipa Payload
-          ls -la RunWatch.ipa
+          ls -la *.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: RunWatch-ipa
-          path: RunWatch.ipa
+          path: '*.ipa'
       - name: Publish nightly release + SideStore source
         if: github.ref == 'refs/heads/main'
         env:
@@ -48,7 +53,7 @@ jobs:
           python3 scripts/make_source.py "${{ github.repository }}" "$VERSION" "$SIZE" > apps.json
           gh release view nightly >/dev/null 2>&1 || gh release create nightly --prerelease --title "Nightly" \
             --notes "Latest build of main. SideStore source: https://github.com/${{ github.repository }}/releases/download/nightly/apps.json"
-          gh release upload nightly RunWatch.ipa apps.json --clobber
+          gh release upload nightly RunWatch.ipa RunWatch-basic.ipa apps.json --clobber
 
   screens:
     runs-on: macos-latest

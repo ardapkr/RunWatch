@@ -17,7 +17,7 @@ struct SettingsView: View {
                     LabeledContent("Status", value: app.band.status)
                     if let name = app.band.deviceName { LabeledContent("Device", value: name) }
                     LabeledContent("Heart rate", value: app.band.isStreaming ? "\(app.band.bpm ?? 0) bpm" : "--")
-                    Button(app.band.isPaired ? "Reconnect" : "Search for devices") { app.band.activate() }
+                    Button(app.band.isPaired ? "Connect now" : "Search for devices") { app.band.activate() }
                     if !app.band.isPaired {
                         ForEach(app.band.found.sorted { ($0.rssi ?? 0) > ($1.rssi ?? 0) }) { d in
                             Button { app.band.pair(d.id) } label: {
@@ -29,9 +29,9 @@ struct SettingsView: View {
                         Button("Forget band", role: .destructive) { app.band.forget() }
                     }
                 } header: {
-                    Text("Heart-rate band")
+                    Text("Live heart rate (optional)")
                 } footer: {
-                    Text("Turn on heart-rate broadcast on the band, tap Search, then tap your band in the list. Other people's watches can show up too: pick the one with your band's name, held close to the phone. After that RunWatch reconnects to it by itself.")
+                    Text("Only for \"Live heart rate\" runs. On the band open Settings › HR Data Broadcasts, tap Search, then tap your band in the list (pick your band's name, held close to the phone). While it broadcasts, the band drops Huawei Health: no alerts on the band and no music buttons. RunWatch lets go of it when you leave this screen or end the run.")
                 }
 
                 Section {
@@ -116,6 +116,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .onDisappear { if !app.session.isActive { app.band.stop() } }
             .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") {}
             }
@@ -190,6 +191,7 @@ struct LabView: View {
                     app.notifier.send(BandMessage(title: "> TEST", body: "Locked-phone test"), after: 10)
                 }
                 Button("Buzz with symbols") { app.notifier.send(BandMessage(title: "▶ I 2/6 800m", body: "▲ HR ■ DONE")) }
+                Button("Phone vibration (for live heart-rate runs)") { PhoneBuzz.now() }
                 // Band test: does the band skip notifications that have no sound?
                 Button("Test A in 10 s: no sound") {
                     app.notifier.send(BandMessage(title: "> TEST A", body: "No sound"), after: 10)
@@ -203,7 +205,7 @@ struct LabView: View {
             } header: {
                 Text("Band")
             } footer: {
-                Text("Tap one test, lock the phone, and note whether the band vibrates. Test C makes a sound on the phone.")
+                Text("The band only shows notifications while it's linked to Huawei Health, so stop HR Data Broadcasts first. Tap a test, lock the phone, and note whether the band vibrates. Test C makes a sound on the phone.")
             }
 
             Section("Diagnostics") {

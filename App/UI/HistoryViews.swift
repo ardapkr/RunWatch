@@ -90,6 +90,8 @@ struct SummaryView: View {
     @State var speed = ""
     @State var incline = ""
     @State var distance = ""
+    @State var importing = false
+    @State var triedImport = false
 
     private var current: RunMeta { app.runs.first { $0.id == meta.id } ?? meta }
 
@@ -123,7 +125,22 @@ struct SummaryView: View {
                     Text(m.start.formatted(date: .complete, time: .shortened))
                 }
 
-                Section("Heart-rate zones") { ZoneBars(seconds: s.zoneSeconds) }
+                if s.avgHR != nil {
+                    Section("Heart-rate zones") { ZoneBars(seconds: s.zoneSeconds) }
+                } else {
+                    Section {
+                        Button {
+                            Task { await importHeartRate(m, quiet: false) }
+                        } label: {
+                            Label(importing ? "Looking in Apple Health…" : "Add heart rate from Apple Health", systemImage: "heart.text.square")
+                        }
+                        .disabled(importing)
+                    } header: {
+                        Text("Heart rate")
+                    } footer: {
+                        Text("Your band recorded it in its own workout. Open Huawei Health first so it syncs to Apple Health.")
+                    }
+                }
 
                 let laps = s.laps.filter { $0.duration >= 1 }
                 if laps.count > 1 {
@@ -218,6 +235,10 @@ struct SummaryView: View {
             }
         }
         .onAppear {
+            if !AppModel.isTesting, !triedImport, current.end != nil, current.summary?.avgHR == nil, current.liveHeartRate == false {
+                triedImport = true
+                Task { await importHeartRate(current, quiet: true) }
+            }
             if let t = current.treadmill {
                 speed = t.speedKmh.map { Fmt.decimal($0, places: 1) } ?? ""
                 incline = t.inclinePercent.map { Fmt.decimal($0, places: 1) } ?? ""
@@ -228,6 +249,14 @@ struct SummaryView: View {
 
     private func num(_ s: String) -> Double? {
         Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
+    }
+
+    /// Right after a "band buzzes" run this is tried quietly; it only speaks up once heart rate is found.
+    private func importHeartRate(_ m: RunMeta, quiet: Bool) async {
+        importing = true
+        let text = await app.importHeartRate(m)
+        importing = false
+        if !quiet || current.summary?.avgHR != nil { message = text }
     }
 
     private func upload(_ m: RunMeta) async {

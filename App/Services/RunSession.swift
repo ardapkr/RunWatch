@@ -1,3 +1,4 @@
+import AudioToolbox
 import CoreLocation
 import Foundation
 import Observation
@@ -22,6 +23,8 @@ final class RunSession {
     var workoutName = ""
     var runID: String?
     var decisions: [DecisionRecord] = []
+    /// Live heart-rate run: the band broadcasts and can't show alerts, so the phone vibrates instead.
+    private(set) var liveHeartRate = false
 
     @ObservationIgnored private var processor: RunProcessor?
     @ObservationIgnored private var writer: RunLogWriter?
@@ -49,15 +52,20 @@ final class RunSession {
 
     // MARK: Start / stop
 
-    func start(name: String, text: String, planDayID: String?, mode: RunMode, profile: Profile, alerts: AlertConfig) throws {
+    func start(name: String, text: String, planDayID: String?, mode: RunMode, liveHeartRate live: Bool,
+               profile: Profile, alerts: AlertConfig) throws {
         guard phase == .idle else { return }
         let steps = try WorkoutParser.parse(text, profile: profile)
         let now = Date()
-        let m = RunMeta(id: RunMeta.makeID(now), start: now, mode: mode, workoutName: name, workoutText: text,
+        var m = RunMeta(id: RunMeta.makeID(now), start: now, mode: mode, workoutName: name, workoutText: text,
                         planDayID: planDayID, profile: profile)
+        m.liveHeartRate = live
         try store.create(m)
         writer = try RunLogWriter(url: store.logURL(m.id))
-        processor = RunProcessor(steps: steps, mode: mode, profile: profile, config: alerts, liveTimed: false)
+        // Live HR runs keep the app awake (Bluetooth + GPS) and vibrate the phone, so step changes are sent live;
+        // otherwise they're pre-scheduled with iOS and reach the band even if RunWatch gets suspended.
+        processor = RunProcessor(steps: steps, mode: mode, profile: profile, config: alerts, liveTimed: live)
+        liveHeartRate = live
         formatter = MessageFormatter(symbols: alerts.symbols)
         meta = m
         runID = m.id
@@ -65,7 +73,7 @@ final class RunSession {
         isReplay = false
         decisions = []
         notifier.clearDelivered()
-        startSensors(mode: mode, from: now)
+        startSensors(mode: mode, from: now, live: live)
         phase = .active
         ingest(LogEvent(.start, at: now))
         startTimer()
@@ -74,7 +82,8 @@ final class RunSession {
     /// Picks up a run that was interrupted (app killed, phone restarted) by replaying its log.
     func resume(_ m: RunMeta, alerts: AlertConfig) {
         guard phase == .idle, let steps = try? WorkoutParser.parse(m.workoutText, profile: m.profile) else { return }
-        var p = RunProcessor(steps: steps, mode: m.mode, profile: m.profile, config: alerts, liveTimed: false)
+        let live = m.liveHeartRate ?? true
+        var p = RunProcessor(steps: steps, mode: m.mode, profile: m.profile, config: alerts, liveTimed: live)
         for e in store.events(m.id) where e.k != .step && e.k != .alert { _ = p.handle(e) }
         processor = p
         writer = try? RunLogWriter(url: store.logURL(m.id))
@@ -83,7 +92,8 @@ final class RunSession {
         runID = m.id
         workoutName = m.workoutName
         isReplay = false
-        startSensors(mode: m.mode, from: m.start)
+        liveHeartRate = live
+        startSensors(mode: m.mode, from: m.start, live: live)
         phase = .active
         reschedule(now: Date())
         startTimer()
@@ -100,7 +110,7 @@ final class RunSession {
         guard phase == .active else { return }
         ingest(LogEvent(k, at: Date()))
         // Confirm on the band, useful when controlling via Siri with the phone in the belt.
-        if let text = message, !isReplay { notifier.send(formatter.control(text)) }
+        if let text = message, !isReplay { buzz(formatter.control(text), at: Date()) }
         refreshSnapshot()
     }
 
@@ -156,6 +166,7 @@ final class RunSession {
         timer?.invalidate()
         timer = nil
         band.onPacket = nil
+        band.stop()  // hand the band back to Huawei Health
         location.onFix = nil
         location.stop()
         motion.stop()
@@ -176,8 +187,11 @@ final class RunSession {
         formatter = MessageFormatter(symbols: alerts.symbols)
         workoutName = "Replay · \(name)"
         isReplay = true
+        liveHeartRate = false
         decisions = []
         phase = .active
+        // Coarse GPS keeps RunWatch running when you lock the phone to test the band in the background.
+        location.start(mode: .treadmill)
         let offset = Date().timeIntervalSince(first.t)
         replayTask = Task { @MainActor [weak self] in
             var last = first.t
@@ -198,6 +212,7 @@ final class RunSession {
     private func stopReplay() {
         replayTask?.cancel()
         replayTask = nil
+        location.stop()
         processor = nil
         isReplay = false
         phase = .idle
@@ -206,10 +221,13 @@ final class RunSession {
 
     // MARK: Pipeline
 
-    private func startSensors(mode: RunMode, from start: Date) {
-        band.onPacket = { [weak self] bytes, t in
-            guard let m = HeartRateParser.parse(bytes), m.bpm > 0 else { return }
-            self?.ingest(.heartRate(m.bpm, rr: m.rr, at: t))
+    private func startSensors(mode: RunMode, from start: Date, live: Bool) {
+        if live {
+            band.onPacket = { [weak self] bytes, t in
+                guard let m = HeartRateParser.parse(bytes), m.bpm > 0 else { return }
+                self?.ingest(.heartRate(m.bpm, rr: m.rr, at: t))
+            }
+            band.activate()
         }
         location.onFix = { [weak self] l in
             guard mode == .outdoor else { return }  // treadmill: GPS only keeps the app alive
@@ -219,7 +237,6 @@ final class RunSession {
         }
         motion.onSteps = { [weak self] e in self?.ingest(e) }
         motion.onAltitude = { [weak self] e in if mode == .outdoor { self?.ingest(e) } }
-        band.activate()
         location.start(mode: mode)
         motion.start(from: start)
     }
@@ -288,7 +305,10 @@ final class RunSession {
         if needsSchedule { reschedule(now: t) }
     }
 
-    private func buzz(_ m: BandMessage, at t: Date) { notifier.send(m) }
+    private func buzz(_ m: BandMessage, at t: Date) {
+        notifier.send(m)
+        if liveHeartRate && !isReplay { PhoneBuzz.now() }
+    }
 
     private func reschedule(now: Date) {
         guard !isReplay, let p = processor else { return }
@@ -305,5 +325,15 @@ final class RunSession {
         let line = scheduled ? "\(text) (pre-scheduled)" : text
         decisions.insert(DecisionRecord(time: t, text: line, sent: sent), at: 0)
         if decisions.count > 200 { decisions.removeLast(decisions.count - 200) }
+    }
+}
+
+/// Vibrates the phone itself, for runs where the band is busy broadcasting and can't show alerts.
+/// Vibration only: no sound and no audio session, so Spotify is untouched.
+enum PhoneBuzz {
+    static func now() {
+        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+        // A second pulse so it's noticeable through a running belt.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
     }
 }

@@ -22,6 +22,8 @@ final class AppModel {
     var planStart: Date? { didSet { UserDefaults.standard.set(planStart, forKey: "planStart") } }
     var completed: Set<String> { didSet { UserDefaults.standard.set(Array(completed), forKey: "completed") } }
     var defaultMode: RunMode { didSet { UserDefaults.standard.set(defaultMode.rawValue, forKey: "mode") } }
+    /// Last choice on the pre-run screen. Default: the band stays linked to Huawei Health and shows alerts.
+    var liveHeartRate: Bool { didSet { UserDefaults.standard.set(liveHeartRate, forKey: "liveHR") } }
 
     var runs: [RunMeta] = []
     var pendingStart: StartRequest?
@@ -46,6 +48,7 @@ final class AppModel {
         planStart = loadSettings ? UserDefaults.standard.object(forKey: "planStart") as? Date : nil
         completed = Set(loadSettings ? (UserDefaults.standard.stringArray(forKey: "completed") ?? []) : [])
         defaultMode = RunMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .outdoor
+        liveHeartRate = loadSettings && UserDefaults.standard.bool(forKey: "liveHR")
         session = RunSession(band: band, location: location, motion: motion, notifier: notifier, store: store)
         session.onRunSaved = { [weak self] meta in self?.runSaved(meta) }
     }
@@ -55,8 +58,7 @@ final class AppModel {
         notifier.activate()
         // Band alerts are the core feature: ask on first launch, not only from the pre-run screen (no-op once answered).
         notifier.requestAuthorization()
-        // Only touch Bluetooth at launch if a band was paired before, so the first prompt appears in context.
-        if band.isPaired { band.activate() }
+        // No Bluetooth at launch: a connection to the band would pull it away from Huawei Health (and its alerts).
         reloadRuns()
         if !session.isActive, let open = runs.first(where: { $0.end == nil }) { unfinished = open }
     }
@@ -91,11 +93,12 @@ final class AppModel {
 
     // MARK: Runs
 
-    func start(_ request: StartRequest, mode: RunMode) {
+    func start(_ request: StartRequest, mode: RunMode, liveHeartRate live: Bool) {
         do {
             try session.start(name: request.name, text: request.text, planDayID: request.planDayID, mode: mode,
-                              profile: profile, alerts: alerts)
+                              liveHeartRate: live, profile: profile, alerts: alerts)
             defaultMode = mode
+            liveHeartRate = live
             pendingStart = nil
             reloadRuns()
         } catch {
@@ -127,6 +130,30 @@ final class AppModel {
         unfinished = nil
         store.delete(m.id)
         reloadRuns()
+    }
+
+    /// Fills a run that has no heart rate of its own with samples recorded by the band (via Apple Health).
+    @discardableResult
+    func addHeartRate(_ samples: [(t: Date, bpm: Int)], to meta: RunMeta) throws -> RunMeta {
+        let merged = HeartRateImport.merge(store.events(meta.id), with: HeartRateImport.densify(samples))
+        try store.replaceLog(meta.id, with: merged)
+        var m = meta
+        RunSession.analyze(&m, store: store)
+        update(m)
+        return m
+    }
+
+    /// Pulls heart rate for a finished run from Apple Health. Returns what to tell the user.
+    func importHeartRate(_ meta: RunMeta) async -> String {
+        guard let end = meta.end else { return "This run hasn't finished." }
+        do {
+            let samples = try await HealthImport.heartRate(from: meta.start, to: end)
+            let m = try addHeartRate(samples, to: meta)
+            guard let avg = m.summary?.avgHR else { return "Apple Health had heart rate, but none during this run." }
+            return "Heart rate added from your band: average \(avg) bpm. Zones and laps are updated."
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     func update(_ meta: RunMeta) {

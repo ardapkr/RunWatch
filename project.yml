@@ -39,6 +39,8 @@ targets:
         NSBluetoothAlwaysUsageDescription: RunWatch reads live heart rate from your band over Bluetooth.
         NSLocationWhenInUseUsageDescription: RunWatch uses GPS to measure distance and pace on outdoor runs.
         NSMotionUsageDescription: RunWatch uses the step counter for cadence and treadmill distance.
+        NSHealthShareUsageDescription: RunWatch reads the heart rate your band recorded during a run, to show zones and laps.
+        NSHealthUpdateUsageDescription: RunWatch doesn't write to Apple Health.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false

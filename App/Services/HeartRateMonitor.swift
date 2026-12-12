@@ -33,6 +33,9 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var candidates: [UUID: CBPeripheral] = [:]
+    /// Only true during a live heart-rate run or while pairing. The band can be linked to Huawei Health or broadcasting,
+    /// never both, so RunWatch leaves Bluetooth alone the rest of the time.
+    @ObservationIgnored private var wanted = false
     private var packetTimes: [Date] = []
 
     var savedID: UUID? {
@@ -46,6 +49,7 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     /// Creates the Bluetooth manager (shows the permission prompt the first time).
     /// The restore identifier lets iOS relaunch RunWatch for band events if it was killed mid-run.
     func activate() {
+        wanted = true
         guard central == nil else {
             connectBestEffort()
             return
@@ -67,6 +71,18 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
         connectBestEffort()
     }
 
+    /// Lets go of the band: stops searching and drops RunWatch's connection, so it can go back to Huawei Health.
+    func stop() {
+        wanted = false
+        central?.stopScan()
+        if let p = peripheral { central?.cancelPeripheralConnection(p) }
+        peripheral = nil
+        lastPacket = nil
+        found = []
+        candidates = [:]
+        status = isPaired ? "Idle (connects during live heart-rate runs)" : "Not paired"
+    }
+
     /// Connects to a device the user picked from `found`; it becomes the saved band once its HR data arrives.
     func pair(_ id: UUID) {
         guard let p = candidates[id] else { return }
@@ -82,7 +98,7 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     }
 
     private func connectBestEffort() {
-        guard let c = central, c.state == .poweredOn else { return }
+        guard wanted, let c = central, c.state == .poweredOn else { return }
         if let p = peripheral, p.state == .connected || p.state == .connecting { return }
         if let id = savedID {
             if let p = c.retrievePeripherals(withIdentifiers: [id]).first {
@@ -144,13 +160,14 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     }
 
     func centralManager(_ c: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
+        guard wanted, p == peripheral else { return }
         status = "Couldn't connect, retrying…"
         c.connect(p, options: nil)
     }
 
     func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
-        guard p == peripheral else { return }
-        status = "Band disconnected, will reconnect when it's back"
+        guard wanted, p == peripheral else { return }
+        status = "Band stopped broadcasting. Reconnects when you open HR Data Broadcasts again."
         c.connect(p, options: nil)
     }
 
@@ -158,12 +175,11 @@ final class HeartRateMonitor: NSObject, CBCentralManagerDelegate, CBPeripheralDe
 
     func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
         guard let service = p.services?.first(where: { $0.uuid == Self.hrService }) else {
-            // This device (e.g. the band's normal Huawei Health link) has no HR service right now.
-            status = "No heart-rate service. Turn on HR broadcast on the band."
+            // The band is linked to Huawei Health, not broadcasting. Wait for its broadcast instead of holding on.
+            status = "Band isn't broadcasting. Open HR Data Broadcasts on the band."
             central?.cancelPeripheralConnection(p)
             peripheral = nil
-            if savedID == p.identifier { savedID = nil }
-            central?.scanForPeripherals(withServices: [Self.hrService], options: nil)
+            if wanted { central?.scanForPeripherals(withServices: [Self.hrService], options: nil) }
             return
         }
         p.discoverCharacteristics([Self.hrMeasurement], for: service)

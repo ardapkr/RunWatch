@@ -156,6 +156,23 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(v, 42, accuracy: 3, "a 5K at about 4:40/km is roughly VDOT 42")
     }
 
+    /// A "band buzzes" run has no heart rate of its own; the band's samples from Apple Health fill it in.
+    @MainActor func testHeartRateFromAppleHealthFillsARunWithout() throws {
+        let m = freshModel()
+        var run = try Fixture.record(m, name: "Tempo", text: "10min wu E, 15min T, 5min cd E", daysAgo: 1)
+        let events = m.store.events(run.id)
+        let samples = events.filter { $0.k == .hr }.enumerated().filter { $0.offset % 10 == 0 }.map { (t: $0.element.t, bpm: $0.element.hr!) }
+        try m.store.replaceLog(run.id, with: events.filter { $0.k != .hr })
+        RunSession.analyze(&run, store: m.store)
+        XCTAssertNil(run.summary?.avgHR)
+
+        let filled = try m.addHeartRate(samples, to: run)
+        XCTAssertNotNil(filled.summary?.avgHR)
+        XCTAssertNotNil(filled.summary?.laps[1].avgHR, "the tempo lap gets its own heart rate")
+        XCTAssertEqual(m.store.load(run.id)?.summary?.avgHR, filled.summary?.avgHR, "saved to disk")
+        XCTAssertEqual(m.store.events(run.id).filter { $0.k == .step }.count, events.filter { $0.k == .step }.count, "lap markers kept")
+    }
+
     @MainActor func testUnfinishedRunIsSavedAtItsLastEvent() throws {
         let m = freshModel()
         let start = Date().addingTimeInterval(-3600)

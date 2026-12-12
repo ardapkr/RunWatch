@@ -51,6 +51,16 @@ final class RunStore {
         return ids.compactMap { load($0) }.sorted { $0.start > $1.start }
     }
 
+    /// Rewrites a run's log (after merging imported heart rate). Written to a side file first, so a crash keeps the old log.
+    func replaceLog(_ id: String, with events: [LogEvent]) throws {
+        let temp = dir(id).appendingPathComponent("log.new")
+        try? FileManager.default.removeItem(at: temp)
+        let w = try RunLogWriter(url: temp)
+        for e in events { try w.append(e) }
+        w.close()
+        _ = try FileManager.default.replaceItemAt(logURL(id), withItemAt: temp)
+    }
+
     func events(_ id: String) -> [LogEvent] { (try? RunLogReader.read(logURL(id))) ?? [] }
 
     /// Moves the run folder to the trash when iOS offers one, otherwise deletes it. The UI confirms first.
