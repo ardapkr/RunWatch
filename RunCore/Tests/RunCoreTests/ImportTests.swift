@@ -23,7 +23,7 @@ final class HeartRateImportTests: XCTestCase {
         let merged = HeartRateImport.merge(run, with: hr)
         XCTAssertEqual(merged.first?.k, .start)
         XCTAssertEqual(merged.last?.k, .end, "heart rate after the run's end is dropped")
-        XCTAssertEqual(merged.filter { $0.k == .hr }.count, 11, "only the samples inside the run")
+        XCTAssertEqual(merged.filter { $0.k == .hr }.count, 10, "only the samples inside the run")
         XCTAssertEqual(merged.map { $0.t }, merged.map { $0.t }.sorted())
 
         let withOwn = run + [.heartRate(120, at: start.addingTimeInterval(9))]

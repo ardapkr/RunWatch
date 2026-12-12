@@ -25,14 +25,14 @@ public enum HeartRateImport {
         return out
     }
 
-    /// `events` with `hr` added in time order, keeping only heart rate between the run's first and last event.
+    /// `events` with `hr` added in time order, keeping only heart rate from the run's first event up to (not at) its last.
     /// A run that already has heart rate of its own is returned unchanged.
     public static func merge(_ events: [LogEvent], with hr: [LogEvent]) -> [LogEvent] {
         guard !events.contains(where: { $0.k == .hr }), let start = events.first?.t, let end = events.last?.t else {
             return events
         }
         let own = events.enumerated().map { (e: $0.element, src: 0, i: $0.offset) }
-        let added = hr.filter { $0.t >= start && $0.t <= end }.enumerated().map { (e: $0.element, src: 1, i: $0.offset) }
+        let added = hr.filter { $0.t >= start && $0.t < end }.enumerated().map { (e: $0.element, src: 1, i: $0.offset) }
         // At equal times the run's own event goes first, so a marker still opens the lap its heart rate belongs to.
         return (own + added).sorted { ($0.e.t, $0.src, $0.i) < ($1.e.t, $1.src, $1.i) }.map { $0.e }
     }
