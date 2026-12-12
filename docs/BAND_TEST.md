@@ -67,7 +67,7 @@ Optional: the Developer › Bluetooth logging switch you turned on isn't needed.
 
 ## Still unknown until tested
 
-- ~~Whether the band shows RunWatch's silent notifications~~ Confirmed 2026-12-12: *Buzz now* vibrates the band once broadcast is off. Still to check: locked phone, and how much text fits.
+- ~~Whether the band shows RunWatch's silent notifications~~ Confirmed 2026-12-12: *Buzz now* vibrates the band once broadcast is off. Locked phone works too. Still to check: how much text fits.
 - Whether Huawei Health writes heart rate to Apple Health every few seconds or only a workout average. Only every-few-seconds samples give useful zones.
 - Whether Sideloadly enables HealthKit with a free Apple ID. If installing `RunWatch.ipa` fails, `RunWatch-basic.ipa` from the same release has no HealthKit and installs like before.
 - Whether the phone vibrates for alerts while it's locked in Live heart rate mode (iOS may skip vibrations from apps in the background).
